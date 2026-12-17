@@ -950,6 +950,8 @@ type CreatePgBackupRequest struct {
 
 // CreatePgClusterRequest defines model for CreatePgClusterRequest.
 type CreatePgClusterRequest struct {
+	// AppsAccess Allow Apps and jobs in this same VPC
+	AppsAccess       *bool                 `json:"apps_access,omitempty"`
 	ClusterId        *string               `json:"cluster_id,omitempty"`
 	Database         *string               `json:"database,omitempty"`
 	DbUser           *string               `json:"db_user,omitempty"`
@@ -1896,6 +1898,7 @@ type PgCaResponse struct {
 type PgClusterCreatedResponse struct {
 	AccessMode            *string                 `json:"access_mode,omitempty"`
 	AccountId             string                  `json:"account_id"`
+	AppsAccess            *bool                   `json:"apps_access,omitempty"`
 	BackupsEnabled        *bool                   `json:"backups_enabled,omitempty"`
 	CaAvailable           *bool                   `json:"ca_available,omitempty"`
 	CreatedAt             *time.Time              `json:"created_at,omitempty"`
@@ -1943,6 +1946,7 @@ type PgClusterCreatedResponse struct {
 type PgClusterDetailResponse struct {
 	AccessMode            *string                 `json:"access_mode,omitempty"`
 	AccountId             string                  `json:"account_id"`
+	AppsAccess            *bool                   `json:"apps_access,omitempty"`
 	BackupsEnabled        *bool                   `json:"backups_enabled,omitempty"`
 	CaAvailable           *bool                   `json:"ca_available,omitempty"`
 	CreatedAt             *time.Time              `json:"created_at,omitempty"`
@@ -2250,6 +2254,11 @@ type UpdateKafkaAllowlistRequest struct {
 // UpdatePgAllowlistRequest defines model for UpdatePgAllowlistRequest.
 type UpdatePgAllowlistRequest struct {
 	IpAllowlist []string `json:"ip_allowlist"`
+}
+
+// UpdatePgAppsAccessRequest defines model for UpdatePgAppsAccessRequest.
+type UpdatePgAppsAccessRequest struct {
+	Enabled bool `json:"enabled"`
 }
 
 // UpdatePgParametersRequest Полная замена набора переопределений: чего нет в запросе — снимается
@@ -4203,6 +4212,9 @@ type ObjectStoragePresignObjectJSONRequestBody = V1Presign
 // PostgresUpdateAllowlistByIdJSONRequestBody defines body for PostgresUpdateAllowlistById for application/json ContentType.
 type PostgresUpdateAllowlistByIdJSONRequestBody = UpdatePgAllowlistRequest
 
+// PostgresUpdateAppsAccessByIdJSONRequestBody defines body for PostgresUpdateAppsAccessById for application/json ContentType.
+type PostgresUpdateAppsAccessByIdJSONRequestBody = UpdatePgAppsAccessRequest
+
 // PostgresCreateBackupByIdJSONRequestBody defines body for PostgresCreateBackupById for application/json ContentType.
 type PostgresCreateBackupByIdJSONRequestBody = CreatePgBackupRequest
 
@@ -4330,6 +4342,9 @@ type PostgresCreateClusterJSONRequestBody = CreatePgClusterRequest
 
 // PostgresUpdateAllowlistJSONRequestBody defines body for PostgresUpdateAllowlist for application/json ContentType.
 type PostgresUpdateAllowlistJSONRequestBody = UpdatePgAllowlistRequest
+
+// PostgresUpdateAppsAccessJSONRequestBody defines body for PostgresUpdateAppsAccess for application/json ContentType.
+type PostgresUpdateAppsAccessJSONRequestBody = UpdatePgAppsAccessRequest
 
 // PostgresCreateBackupJSONRequestBody defines body for PostgresCreateBackup for application/json ContentType.
 type PostgresCreateBackupJSONRequestBody = CreatePgBackupRequest
@@ -5692,6 +5707,20 @@ type ClientInterface interface {
 	// Corresponds with PUT /pg-clusters/{cluster_id}/allowlist (the `PostgresUpdateAllowlistById` operationId).
 	PostgresUpdateAllowlistById(ctx context.Context, clusterId string, body PostgresUpdateAllowlistByIdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PostgresUpdateAppsAccessByIdWithBody Allow or deny Apps and jobs in the same VPC
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccessById` operationId).
+	PostgresUpdateAppsAccessByIdWithBody(ctx context.Context, clusterId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostgresUpdateAppsAccessById Allow or deny Apps and jobs in the same VPC
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccessById` operationId).
+	PostgresUpdateAppsAccessById(ctx context.Context, clusterId string, body PostgresUpdateAppsAccessByIdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostgresListBackupsById List backups and the PITR window
 	//
 	// ``pitr_window`` spans the oldest completed backup to the last archived
@@ -6796,6 +6825,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /projects/{project_id}/pg-clusters/{cluster_id}/allowlist (the `PostgresUpdateAllowlist` operationId).
 	PostgresUpdateAllowlist(ctx context.Context, projectId string, clusterId string, body PostgresUpdateAllowlistJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostgresUpdateAppsAccessWithBody Allow or deny Apps and jobs in the same VPC
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /projects/{project_id}/pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccess` operationId).
+	PostgresUpdateAppsAccessWithBody(ctx context.Context, projectId string, clusterId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostgresUpdateAppsAccess Allow or deny Apps and jobs in the same VPC
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /projects/{project_id}/pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccess` operationId).
+	PostgresUpdateAppsAccess(ctx context.Context, projectId string, clusterId string, body PostgresUpdateAppsAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostgresListBackups List backups and the PITR window
 	//
@@ -10580,6 +10623,40 @@ func (c *Client) PostgresUpdateAllowlistById(ctx context.Context, clusterId stri
 	return c.Client.Do(req)
 }
 
+// PostgresUpdateAppsAccessByIdWithBody Allow or deny Apps and jobs in the same VPC
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccessById` operationId).
+func (c *Client) PostgresUpdateAppsAccessByIdWithBody(ctx context.Context, clusterId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostgresUpdateAppsAccessByIdRequestWithBody(c.Server, clusterId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostgresUpdateAppsAccessById Allow or deny Apps and jobs in the same VPC
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccessById` operationId).
+func (c *Client) PostgresUpdateAppsAccessById(ctx context.Context, clusterId string, body PostgresUpdateAppsAccessByIdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostgresUpdateAppsAccessByIdRequest(c.Server, clusterId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // PostgresListBackupsById List backups and the PITR window
 //
 // “pitr_window“ spans the oldest completed backup to the last archived
@@ -13113,6 +13190,40 @@ func (c *Client) PostgresUpdateAllowlistWithBody(ctx context.Context, projectId 
 // Corresponds with PUT /projects/{project_id}/pg-clusters/{cluster_id}/allowlist (the `PostgresUpdateAllowlist` operationId).
 func (c *Client) PostgresUpdateAllowlist(ctx context.Context, projectId string, clusterId string, body PostgresUpdateAllowlistJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostgresUpdateAllowlistRequest(c.Server, projectId, clusterId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostgresUpdateAppsAccessWithBody Allow or deny Apps and jobs in the same VPC
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /projects/{project_id}/pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccess` operationId).
+func (c *Client) PostgresUpdateAppsAccessWithBody(ctx context.Context, projectId string, clusterId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostgresUpdateAppsAccessRequestWithBody(c.Server, projectId, clusterId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostgresUpdateAppsAccess Allow or deny Apps and jobs in the same VPC
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /projects/{project_id}/pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccess` operationId).
+func (c *Client) PostgresUpdateAppsAccess(ctx context.Context, projectId string, clusterId string, body PostgresUpdateAppsAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostgresUpdateAppsAccessRequest(c.Server, projectId, clusterId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21042,6 +21153,53 @@ func NewPostgresUpdateAllowlistByIdRequestWithBody(server string, clusterId stri
 	return req, nil
 }
 
+// NewPostgresUpdateAppsAccessByIdRequest calls the generic PostgresUpdateAppsAccessById builder with application/json body
+func NewPostgresUpdateAppsAccessByIdRequest(server string, clusterId string, body PostgresUpdateAppsAccessByIdJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostgresUpdateAppsAccessByIdRequestWithBody(server, clusterId, "application/json", bodyReader)
+}
+
+// NewPostgresUpdateAppsAccessByIdRequestWithBody constructs an http.Request for the PostgresUpdateAppsAccessById method, with any body, and a specified content type
+func NewPostgresUpdateAppsAccessByIdRequestWithBody(server string, clusterId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "cluster_id", clusterId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/pg-clusters/%s/apps-access", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPostgresListBackupsByIdRequest constructs an http.Request for the PostgresListBackupsById method
 func NewPostgresListBackupsByIdRequest(server string, clusterId string) (*http.Request, error) {
 	var err error
@@ -26374,6 +26532,60 @@ func NewPostgresUpdateAllowlistRequestWithBody(server string, projectId string, 
 	}
 
 	operationPath := fmt.Sprintf("/projects/%s/pg-clusters/%s/allowlist", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPostgresUpdateAppsAccessRequest calls the generic PostgresUpdateAppsAccess builder with application/json body
+func NewPostgresUpdateAppsAccessRequest(server string, projectId string, clusterId string, body PostgresUpdateAppsAccessJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostgresUpdateAppsAccessRequestWithBody(server, projectId, clusterId, "application/json", bodyReader)
+}
+
+// NewPostgresUpdateAppsAccessRequestWithBody constructs an http.Request for the PostgresUpdateAppsAccess method, with any body, and a specified content type
+func NewPostgresUpdateAppsAccessRequestWithBody(server string, projectId string, clusterId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "cluster_id", clusterId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/projects/%s/pg-clusters/%s/apps-access", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -32337,6 +32549,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /pg-clusters/{cluster_id}/allowlist (the `PostgresUpdateAllowlistById` operationId).
 	PostgresUpdateAllowlistByIdWithResponse(ctx context.Context, clusterId string, body PostgresUpdateAllowlistByIdJSONRequestBody, reqEditors ...RequestEditorFn) (*PostgresUpdateAllowlistByIdResponse, error)
 
+	// PostgresUpdateAppsAccessByIdWithBodyWithResponse Allow or deny Apps and jobs in the same VPC
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccessById` operationId).
+	PostgresUpdateAppsAccessByIdWithBodyWithResponse(ctx context.Context, clusterId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostgresUpdateAppsAccessByIdResponse, error)
+
+	// PostgresUpdateAppsAccessByIdWithResponse Allow or deny Apps and jobs in the same VPC
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccessById` operationId).
+	PostgresUpdateAppsAccessByIdWithResponse(ctx context.Context, clusterId string, body PostgresUpdateAppsAccessByIdJSONRequestBody, reqEditors ...RequestEditorFn) (*PostgresUpdateAppsAccessByIdResponse, error)
+
 	// PostgresListBackupsByIdWithResponse List backups and the PITR window
 	//
 	// ``pitr_window`` spans the oldest completed backup to the last archived
@@ -33559,6 +33785,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /projects/{project_id}/pg-clusters/{cluster_id}/allowlist (the `PostgresUpdateAllowlist` operationId).
 	PostgresUpdateAllowlistWithResponse(ctx context.Context, projectId string, clusterId string, body PostgresUpdateAllowlistJSONRequestBody, reqEditors ...RequestEditorFn) (*PostgresUpdateAllowlistResponse, error)
+
+	// PostgresUpdateAppsAccessWithBodyWithResponse Allow or deny Apps and jobs in the same VPC
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /projects/{project_id}/pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccess` operationId).
+	PostgresUpdateAppsAccessWithBodyWithResponse(ctx context.Context, projectId string, clusterId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostgresUpdateAppsAccessResponse, error)
+
+	// PostgresUpdateAppsAccessWithResponse Allow or deny Apps and jobs in the same VPC
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /projects/{project_id}/pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccess` operationId).
+	PostgresUpdateAppsAccessWithResponse(ctx context.Context, projectId string, clusterId string, body PostgresUpdateAppsAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*PostgresUpdateAppsAccessResponse, error)
 
 	// PostgresListBackupsWithResponse List backups and the PITR window
 	//
@@ -40033,6 +40273,54 @@ func (r PostgresUpdateAllowlistByIdResponse) ContentType() string {
 	return ""
 }
 
+type PostgresUpdateAppsAccessByIdResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PgClusterDetailResponse
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostgresUpdateAppsAccessByIdResponse) GetJSON200() *PgClusterDetailResponse {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r PostgresUpdateAppsAccessByIdResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r PostgresUpdateAppsAccessByIdResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostgresUpdateAppsAccessByIdResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostgresUpdateAppsAccessByIdResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostgresUpdateAppsAccessByIdResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PostgresListBackupsByIdResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -44839,6 +45127,54 @@ func (r PostgresUpdateAllowlistResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostgresUpdateAllowlistResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostgresUpdateAppsAccessResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PgClusterDetailResponse
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostgresUpdateAppsAccessResponse) GetJSON200() *PgClusterDetailResponse {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r PostgresUpdateAppsAccessResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r PostgresUpdateAppsAccessResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostgresUpdateAppsAccessResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostgresUpdateAppsAccessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostgresUpdateAppsAccessResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -51655,6 +51991,32 @@ func (c *ClientWithResponses) PostgresUpdateAllowlistByIdWithResponse(ctx contex
 	return ParsePostgresUpdateAllowlistByIdResponse(rsp)
 }
 
+// PostgresUpdateAppsAccessByIdWithBodyWithResponse Allow or deny Apps and jobs in the same VPC
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccessById` operationId).
+func (c *ClientWithResponses) PostgresUpdateAppsAccessByIdWithBodyWithResponse(ctx context.Context, clusterId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostgresUpdateAppsAccessByIdResponse, error) {
+	rsp, err := c.PostgresUpdateAppsAccessByIdWithBody(ctx, clusterId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostgresUpdateAppsAccessByIdResponse(rsp)
+}
+
+// PostgresUpdateAppsAccessByIdWithResponse Allow or deny Apps and jobs in the same VPC
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccessById` operationId).
+func (c *ClientWithResponses) PostgresUpdateAppsAccessByIdWithResponse(ctx context.Context, clusterId string, body PostgresUpdateAppsAccessByIdJSONRequestBody, reqEditors ...RequestEditorFn) (*PostgresUpdateAppsAccessByIdResponse, error) {
+	rsp, err := c.PostgresUpdateAppsAccessById(ctx, clusterId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostgresUpdateAppsAccessByIdResponse(rsp)
+}
+
 // PostgresListBackupsByIdWithResponse List backups and the PITR window
 //
 // “pitr_window“ spans the oldest completed backup to the last archived
@@ -53739,6 +54101,32 @@ func (c *ClientWithResponses) PostgresUpdateAllowlistWithResponse(ctx context.Co
 		return nil, err
 	}
 	return ParsePostgresUpdateAllowlistResponse(rsp)
+}
+
+// PostgresUpdateAppsAccessWithBodyWithResponse Allow or deny Apps and jobs in the same VPC
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /projects/{project_id}/pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccess` operationId).
+func (c *ClientWithResponses) PostgresUpdateAppsAccessWithBodyWithResponse(ctx context.Context, projectId string, clusterId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostgresUpdateAppsAccessResponse, error) {
+	rsp, err := c.PostgresUpdateAppsAccessWithBody(ctx, projectId, clusterId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostgresUpdateAppsAccessResponse(rsp)
+}
+
+// PostgresUpdateAppsAccessWithResponse Allow or deny Apps and jobs in the same VPC
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /projects/{project_id}/pg-clusters/{cluster_id}/apps-access (the `PostgresUpdateAppsAccess` operationId).
+func (c *ClientWithResponses) PostgresUpdateAppsAccessWithResponse(ctx context.Context, projectId string, clusterId string, body PostgresUpdateAppsAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*PostgresUpdateAppsAccessResponse, error) {
+	rsp, err := c.PostgresUpdateAppsAccess(ctx, projectId, clusterId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostgresUpdateAppsAccessResponse(rsp)
 }
 
 // PostgresListBackupsWithResponse List backups and the PITR window
@@ -59385,6 +59773,39 @@ func ParsePostgresUpdateAllowlistByIdResponse(rsp *http.Response) (*PostgresUpda
 	return response, nil
 }
 
+// ParsePostgresUpdateAppsAccessByIdResponse parses an HTTP response from a PostgresUpdateAppsAccessByIdWithResponse call
+func ParsePostgresUpdateAppsAccessByIdResponse(rsp *http.Response) (*PostgresUpdateAppsAccessByIdResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostgresUpdateAppsAccessByIdResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PgClusterDetailResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParsePostgresListBackupsByIdResponse parses an HTTP response from a PostgresListBackupsByIdWithResponse call
 func ParsePostgresListBackupsByIdResponse(rsp *http.Response) (*PostgresListBackupsByIdResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -62673,6 +63094,39 @@ func ParsePostgresUpdateAllowlistResponse(rsp *http.Response) (*PostgresUpdateAl
 	}
 
 	response := &PostgresUpdateAllowlistResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PgClusterDetailResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostgresUpdateAppsAccessResponse parses an HTTP response from a PostgresUpdateAppsAccessWithResponse call
+func ParsePostgresUpdateAppsAccessResponse(rsp *http.Response) (*PostgresUpdateAppsAccessResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostgresUpdateAppsAccessResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
